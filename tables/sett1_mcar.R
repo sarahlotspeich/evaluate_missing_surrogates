@@ -10,6 +10,13 @@ sim_res = read.csv("https://raw.githubusercontent.com/sarahlotspeich/missing_sur
 
 # Make table 
 print("Table 1:")
+## Smaller per-arm sample size
 sim_res |> 
+  dplyr::filter(n == 250) |> 
+  table_of_estimates() |> 
+  print()
+## Larger per-arm sample size
+sim_res |> 
+  dplyr::filter(n == 1000) |> 
   table_of_estimates() |> 
   print()
