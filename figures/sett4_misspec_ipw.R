@@ -1,14 +1,15 @@
 # Load libraries
 library(ggplot2) ## for pretty plots
 library(latex2exp) ## for LaTeX labels 
+library(patchwork) ## for combined plots
 
 # Source plot-making function from GitHub
 devtools::source_url("https://raw.githubusercontent.com/sarahlotspeich/missing_surrogates/refs/heads/main/figures/boxplot_of_estimates.R")
 
 # Read in simulation results from GitHub
-sim_res = read.csv("https://raw.githubusercontent.com/sarahlotspeich/missing_surrogates/refs/heads/main/simulations/sett4_misspec_ipw.csv") |> 
-  mutate(true_model = "O ~ Y + Z + Y x Z")
-sim_res = read.csv("https://raw.githubusercontent.com/sarahlotspeich/missing_surrogates/refs/heads/main/simulations/sett4_misspec_ipw_overfit.csv") |> 
+sim_res = read.csv("https://raw.githubusercontent.com/sarahlotspeich/evaluate_missing_surrogates/refs/heads/main/simulations/sett4_misspec_ipw_mar_givYZ.csv") |> 
+  mutate(true_model = "O ~ Y + Y x Z")
+sim_res = read.csv("https://raw.githubusercontent.com/sarahlotspeich/evaluate_missing_surrogates/refs/heads/main/simulations/sett4_misspec_ipw_mar_givY.csv") |> 
   mutate(true_model = "O ~ Y") |> 
   rename(smle_param = smle_param_R.s) |> 
   select(-contains(c("var", "lb", "ub", "delta"))) |> 
@@ -28,13 +29,16 @@ res_long = sim_res |>
                                 labels = c("Gold Standard", "Complete Case", "IPW (Y Only)", "IPW (Z Only)", "IPW (Y + Z)", "IPW (Y + Z + Y x Z)", "IPW (Y + Y x Z)",
                                            "Gold Standard",  "Complete Case", "IPW (Y Only)", "IPW (Z Only)", "IPW (Y + Z)", "IPW (Y + Z + Y x Z)", "IPW (Y + Y x Z)", "SMLE")), 
                 true_model = factor(x = true_model, 
-                                    levels = c("O ~ Y + Z + Y x Z", "O ~ Y"),
-                                    labels = c(TeX("Missingness Mechanism: $O \\sim Y + Y \\times Z$"), 
-                                               TeX("Missingness Mechanism: $O \\sim Y$"))))
+                                    levels = c("O ~ Y + Y x Z", "O ~ Y"),
+                                    labels = c(TeX("Missingness: $O \\sim Y + Y \\times Z$"), 
+                                               TeX("Missingness: $O \\sim Y$"))))
+                                    # labels = c(TeX("Missingness Mechanism: $O \\sim Y + Y \\times Z$"), 
+                                    #            TeX("Missingness Mechanism: $O \\sim Y$"))))
 
 # Make a boxplot 
 cols = c("#787ff6", "#ffbd59", "#8bdddb", "#ff99ff", "#7dd5f6", "#ff914d", "#7bc96f", "#c79df2")
-res_long |> 
+plot2000 <- res_long |> 
+  dplyr::filter(n == 1000) |> ## subset to larger sample size
   ggplot(aes(x = method, y = est, fill = method)) + 
   geom_hline(yintercept = 0.5, linetype = 2, color = "black") + 
   geom_boxplot() + 
@@ -50,26 +54,48 @@ res_long |>
   theme(legend.position = "top", 
         strip.background = element_rect(fill = "black"), 
         strip.text = element_text(color = "white")) + 
-  scale_x_discrete(labels = function(x) stringr::str_wrap(x, width = 10))
-ggsave(filename = "figures/sett4_misspec_ipw_boxplot.pdf", 
-       device = "pdf", width = 12, height = 10)
-res_long |> 
-  ggplot(aes(x = method, y = est, fill = method)) + 
-  geom_hline(yintercept = 0.5, linetype = 2, color = "black") + 
-  geom_boxplot() + 
-  xlab("Method") + 
-  ylab("Estimate") + 
-  facet_grid(rows = vars(true_model), 
-             cols = vars(parametric), 
-             scales = "free", 
-             labeller = labeller(parametric = label_value, 
-                                 true_model = label_parsed)) + 
-  scale_fill_manual(name = "Method:", values = cols, guide = "none") + 
-  #scale_x_discrete(labels = function(x) stringr::str_wrap(x, width = 10)) + 
-  theme_minimal(base_size = 16) + 
-  theme(legend.position = "top", 
-        strip.background = element_rect(fill = "black"), 
-        strip.text = element_text(color = "white")) + 
+  scale_x_discrete(labels = function(x) stringr::str_wrap(x, width = 20)) + 
   coord_flip()
-ggsave(filename = "figures/sett4_misspec_ipw_boxplot_flip.pdf", 
-       device = "pdf", width = 14, height = 9)
+ggsave(plot = plot2000, 
+       filename = "figures/sett4_misspec_ipw_boxplot_n2000.pdf", 
+       device = "pdf", width = 12, height = 10)
+
+# Make a boxplot 
+plot500 <- res_long |> 
+  dplyr::filter(n == 250) |> ## subset to larger sample size
+  ggplot(aes(x = method, y = est, fill = method)) + 
+  geom_hline(yintercept = 0.5, linetype = 2, color = "black") + 
+  geom_boxplot() + 
+  xlab("Method") + 
+  ylab("Estimate") + 
+  facet_grid(rows = vars(true_model), 
+             cols = vars(parametric), 
+             scales = "free", 
+             labeller = labeller(parametric = label_value, 
+                                 true_model = label_parsed)) + 
+  scale_fill_manual(name = "Method:", values = cols, guide = "none") + 
+  theme_minimal(base_size = 16) + 
+  theme(legend.position = "top", 
+        strip.background = element_rect(fill = "black"), 
+        strip.text = element_text(color = "white")) + 
+  scale_x_discrete(labels = function(x) stringr::str_wrap(x, width = 20)) + 
+  ylim(c(0.25, 0.75)) + 
+  coord_flip()
+ggsave(plot = plot500, 
+       filename = "figures/sett4_misspec_ipw_boxplot_n500.pdf", 
+       device = "pdf", width = 12, height = 10)
+
+# Stack and save 
+common_y_scale <- scale_y_continuous(
+  limits = c(0.25, 0.75),
+  breaks = seq(0.3, 0.7, by = 0.1),
+  labels = scales::label_number(accuracy = 0.1),
+  expand = expansion(mult = 0)
+)
+
+plot500 <- plot500 + common_y_scale
+plot2000 <- plot2000 + common_y_scale
+plot500 / plot2000 + 
+  plot_annotation(tag_levels = "A")
+ggsave(filename = "figures/sett4_misspec_ipw_boxplot_both.pdf", 
+       device = "pdf", width = 12, height = 12)
